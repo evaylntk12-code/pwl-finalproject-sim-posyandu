@@ -14,7 +14,7 @@
     </div>
 @endif
 
-<form method="POST" action="{{ $ubah ? route('kader.balita.update', $balita) : route('kader.balita.store') }}">
+<form method="POST" enctype="multipart/form-data" action="{{ $ubah ? route('kader.balita.update', $balita) : route('kader.balita.store') }}">
     @csrf
     @if ($ubah)
         @method('PUT')
@@ -49,6 +49,25 @@
                     <option value="P" @selected(old('gender', $balita?->gender) === 'P')>Perempuan</option>
                 </select>
                 @error('gender') <div class="pesan-error">{{ $message }}</div> @enderror
+            </div>
+
+            <div class="fg">
+                <label for="photo">Foto balita (opsional)</label>
+
+                @if ($ubah && $balita->foto_url)
+                    <div class="foto-form">
+                        @include('partials.avatar-balita', ['balita' => $balita])
+                        <label><input type="checkbox" name="remove_photo" value="1" @checked(old('remove_photo'))> Hapus foto ini</label>
+                    </div>
+                @endif
+
+                <input type="file" id="photo" name="photo" accept="image/jpeg,image/png"
+                       class="@error('photo') is-invalid @enderror">
+                @error('photo') <div class="pesan-error">{{ $message }}</div> @enderror
+                <p class="hint"><i class="fa-solid fa-circle-info"></i> JPG atau PNG, maksimal 2 MB.
+                    Unggah foto hanya dengan persetujuan orang tua.
+                    @if ($ubah) Memilih foto baru akan mengganti foto lama. @endif
+                    Bila ada isian yang salah, pilih ulang foto setelah form dimuat kembali.</p>
             </div>
         </fieldset>
 

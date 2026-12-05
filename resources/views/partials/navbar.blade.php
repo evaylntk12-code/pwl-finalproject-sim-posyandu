@@ -1,4 +1,4 @@
-@php $role = ['kader' => 'Kader', 'bidan' => 'Bidan', 'ortu' => 'Orang Tua'][auth()->user()->areaPrefix()]; @endphp
+@php $role = ['admin' => 'Super Admin', 'kader' => 'Kader', 'bidan' => 'Bidan', 'ortu' => 'Orang Tua'][auth()->user()->areaPrefix()]; @endphp
 
 <header class="top">
     <div class="logo">

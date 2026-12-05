@@ -45,7 +45,7 @@
             <tr>
                 <th>No</th><th>Nama Balita</th><th>Tanggal</th>
                 <th>BB (kg)</th><th>TB (cm)</th><th>L. Kepala (cm)</th><th>L. Lengan (cm)</th>
-                <th>Status Gizi</th><th>Catatan</th>@if ($tulis)<th>Aksi</th>@endif
+                <th>Status Gizi</th><th>Catatan</th><th>Foto</th>@if ($tulis)<th>Aksi</th>@endif
             </tr>
         </thead>
         <tbody>
@@ -60,6 +60,7 @@
                     <td>{{ $p->arm_circumference }}</td>
                     <td>@include('partials.badge-gizi', ['status' => $p->nutrition_status])</td>
                     <td>{{ $p->notes ?: '-' }}</td>
+                    <td>@include('partials.foto-pemeriksaan', ['pemeriksaan' => $p])</td>
                     @if ($tulis)
                     <td class="aksi">
                         <a class="btn btn-outline btn-ikon" href="{{ route('kader.pemeriksaan.edit', $p) }}"
@@ -81,7 +82,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="{{ $tulis ? 10 : 9 }}">
+                    <td colspan="{{ $tulis ? 11 : 10 }}">
                         @include('partials.empty', [
                             'ikon'  => 'fa-weight-scale',
                             'judul' => 'Belum ada pemeriksaan bulan ini',
@@ -96,4 +97,6 @@
 
 <p class="hint"><i class="fa-solid fa-circle-info"></i> Halaman ini hanya menampilkan pemeriksaan bulan berjalan. Data bulan sebelumnya otomatis terkunci dan bisa dilihat di
     <a class="tautan" href="{{ route($area . '.laporan.index') }}">Laporan Bulanan</a>.</p>
+
+@include('partials.dialog-foto')
 @endsection

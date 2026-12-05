@@ -51,11 +51,21 @@ class AuthorizationTest extends TestCase
     /** Halaman tiap area dan role yang boleh membukanya. */
     public static function matriks(): array
     {
+        $a = User::ROLE_ADMIN;
         $k = User::ROLE_KADER;
         $b = User::ROLE_BIDAN;
         $o = User::ROLE_ORANG_TUA;
 
         return [
+            'admin dashboard'    => ['/admin/dashboard',     $a],
+            'admin akun bidan'   => ['/admin/bidan',         $a],
+            'admin tambah bidan' => ['/admin/bidan/tambah',  $a],
+            'admin akun kader'   => ['/admin/kader',         $a],
+            'admin tambah kader' => ['/admin/kader/tambah',  $a],
+            'admin balita'       => ['/admin/balita',        $a],
+            'admin pemeriksaan'  => ['/admin/pemeriksaan',   $a],
+            'admin jadwal'       => ['/admin/jadwal',        $a],
+            'admin laporan'      => ['/admin/laporan',       $a],
             'kader dashboard'    => ['/kader/dashboard',     $k],
             'kader balita'       => ['/kader/balita',        $k],
             'kader balita baru'  => ['/kader/balita/tambah', $k],
@@ -63,8 +73,6 @@ class AuthorizationTest extends TestCase
             'kader jadwal'       => ['/kader/jadwal',        $k],
             'kader laporan'      => ['/kader/laporan',       $k],
             'bidan dashboard'    => ['/bidan/dashboard',     $b],
-            'bidan akun kader'   => ['/bidan/kader',         $b],
-            'bidan tambah kader' => ['/bidan/kader/tambah',  $b],
             'bidan balita'       => ['/bidan/balita',        $b],
             'bidan pemeriksaan'  => ['/bidan/pemeriksaan',   $b],
             'bidan jadwal'       => ['/bidan/jadwal',        $b],
@@ -104,7 +112,7 @@ class AuthorizationTest extends TestCase
     public function test_pesan_403_tampil_di_halaman_khusus(): void
     {
         $this->actingAs($this->akun(User::ROLE_KADER))
-            ->get('/bidan/kader')
+            ->get('/admin/kader')
             ->assertForbidden()
             ->assertSee('Akses ditolak');
     }
@@ -112,6 +120,7 @@ class AuthorizationTest extends TestCase
     public function test_login_mengarah_ke_dashboard_sesuai_role(): void
     {
         $tujuan = [
+            User::ROLE_ADMIN     => '/admin/dashboard',
             User::ROLE_KADER     => '/kader/dashboard',
             User::ROLE_BIDAN     => '/bidan/dashboard',
             User::ROLE_ORANG_TUA => '/orang-tua/dashboard',
@@ -132,7 +141,7 @@ class AuthorizationTest extends TestCase
         $bidan = $this->akun(User::ROLE_BIDAN);
         $bidan->update(['must_change_password' => true]);
 
-        $this->actingAs($bidan)->get('/bidan/kader')->assertRedirect('/bidan/ganti-sandi');
+        $this->actingAs($bidan)->get('/bidan/dashboard')->assertRedirect('/bidan/ganti-sandi');
         $this->actingAs($bidan)->get('/bidan/ganti-sandi')->assertOk();
     }
 
@@ -195,7 +204,7 @@ class AuthorizationTest extends TestCase
 
         $this->actingAs($bidan)->get("/bidan/imunisasi/{$imun->id}/ubah")->assertOk();
         $this->actingAs($bidan)
-            ->put("/bidan/imunisasi/{$imun->id}", ['toddler_id' => $anak->id, 'vaccine_type' => 'PCV', 'immunization_date' => '2026-12-01'])
+            ->put("/bidan/imunisasi/{$imun->id}", ['toddler_id' => $anak->id, 'vaccine_type' => 'PCV', 'immunization_date' => now()->subDay()->toDateString()])
             ->assertRedirect('/bidan/jadwal');
         $this->assertSame('PCV', $imun->fresh()->vaccine_type);
 
@@ -303,65 +312,119 @@ class AuthorizationTest extends TestCase
             'nutrition_status' => 'Gizi Baik',
         ]);
 
-        $this->actingAs($this->akun(User::ROLE_BIDAN))->delete("/bidan/kader/{$kader->id}")->assertRedirect('/bidan/kader');
+        $this->actingAs($this->akun(User::ROLE_ADMIN))->delete("/admin/kader/{$kader->id}")->assertRedirect('/admin/kader');
 
         $this->assertSame(1, Examination::count());
         $this->assertNull(Examination::first()->user_id);
     }
 
-    // ---------- Kelola akun kader: khusus bidan ----------
+    // ---------- Kelola akun petugas (bidan dan kader): khusus admin ----------
 
-    public function test_bidan_menambah_kader_role_selalu_kader(): void
+    public static function jenisPetugas(): array
     {
-        $this->actingAs($this->akun(User::ROLE_BIDAN))
-            ->post('/bidan/kader', [
-                'name'     => 'Kader Baru',
+        return [
+            'kader' => [User::ROLE_KADER],
+            'bidan' => [User::ROLE_BIDAN],
+        ];
+    }
+
+    /** @dataProvider jenisPetugas */
+    public function test_admin_menambah_petugas_role_selalu_sesuai_menu(string $role): void
+    {
+        $this->actingAs($this->akun(User::ROLE_ADMIN))
+            ->post("/admin/{$role}", [
+                'name'     => 'Petugas Baru',
                 'email'    => 'baru@uji.test',
                 'password' => 'rahasia123',
-                'role'     => User::ROLE_BIDAN, // upaya menyisipkan role lewat form harus diabaikan
+                'role'     => User::ROLE_ADMIN, // upaya menyisipkan role lewat form harus diabaikan
             ])
-            ->assertRedirect('/bidan/kader');
+            ->assertRedirect("/admin/{$role}");
 
         $baru = User::where('email', 'baru@uji.test')->firstOrFail();
-        $this->assertSame(User::ROLE_KADER, $baru->role);
+        $this->assertSame($role, $baru->role);
         $this->assertTrue($baru->must_change_password);
     }
 
-    public function test_kader_tidak_bisa_membuat_akun_apa_pun(): void
+    /** @dataProvider jenisPetugas */
+    public function test_selain_admin_tidak_bisa_membuat_akun_petugas(string $role): void
     {
-        $this->actingAs($this->akun(User::ROLE_KADER))
-            ->post('/bidan/kader', ['name' => 'X', 'email' => 'x@uji.test', 'password' => 'rahasia123', 'role' => 'bidan'])
-            ->assertForbidden();
+        foreach ([User::ROLE_BIDAN, User::ROLE_KADER, User::ROLE_ORANG_TUA] as $pelaku) {
+            $this->actingAs($this->akun($pelaku))
+                ->post("/admin/{$role}", ['name' => 'X', 'email' => 'x@uji.test', 'password' => 'rahasia123', 'role' => 'admin'])
+                ->assertForbidden();
+        }
 
         $this->assertDatabaseMissing('users', ['email' => 'x@uji.test']);
     }
 
-    public function test_bidan_tidak_bisa_mengubah_atau_menghapus_akun_non_kader(): void
+    public function test_bidan_tidak_lagi_punya_menu_kelola_kader(): void
     {
-        $bidanLain = $this->akun(User::ROLE_BIDAN);
-        $ortu      = $this->akun(User::ROLE_ORANG_TUA);
-        $bidan     = $this->akun(User::ROLE_BIDAN);
+        // Route lama di area bidan sudah dihapus (404), dan route admin ditolak untuk bidan (403)
+        $bidan = $this->akun(User::ROLE_BIDAN);
 
-        foreach ([$bidanLain, $ortu, $bidan] as $target) {
-            $this->actingAs($bidan)->get("/bidan/kader/{$target->id}/ubah")->assertNotFound();
-            $this->actingAs($bidan)->delete("/bidan/kader/{$target->id}")->assertNotFound();
-            $this->assertDatabaseHas('users', ['id' => $target->id]);
-        }
+        $this->actingAs($bidan)->get('/bidan/kader')->assertNotFound();
+        $this->actingAs($bidan)->post('/bidan/kader', ['name' => 'X'])->assertNotFound();
+        $this->actingAs($bidan)->get('/admin/kader')->assertForbidden();
     }
 
-    public function test_bidan_mereset_sandi_kader(): void
+    public function test_halaman_akun_kader_tidak_menyentuh_role_lain(): void
     {
+        $admin = $this->akun(User::ROLE_ADMIN);
+        $bidan = $this->akun(User::ROLE_BIDAN);
+        $ortu  = $this->akun(User::ROLE_ORANG_TUA);
         $kader = $this->akun(User::ROLE_KADER);
-        $lama  = $kader->password;
 
-        $this->actingAs($this->akun(User::ROLE_BIDAN))
-            ->put("/bidan/kader/{$kader->id}/reset-sandi")
-            ->assertRedirect('/bidan/kader')
+        // Lewat halaman kader: akun admin, bidan, dan orang tua dianggap tidak ada
+        foreach ([$admin, $bidan, $ortu] as $target) {
+            $this->actingAs($admin)->get("/admin/kader/{$target->id}/ubah")->assertNotFound();
+            $this->actingAs($admin)->put("/admin/kader/{$target->id}", ['name' => 'X', 'email' => 'x@uji.test'])->assertNotFound();
+            $this->actingAs($admin)->put("/admin/kader/{$target->id}/reset-sandi")->assertNotFound();
+            $this->actingAs($admin)->delete("/admin/kader/{$target->id}")->assertNotFound();
+            $this->assertDatabaseHas('users', ['id' => $target->id]);
+        }
+
+        // Sebaliknya, akun kader tidak bisa disentuh lewat halaman bidan
+        $this->actingAs($admin)->get("/admin/bidan/{$kader->id}/ubah")->assertNotFound();
+        $this->actingAs($admin)->delete("/admin/bidan/{$kader->id}")->assertNotFound();
+        $this->assertDatabaseHas('users', ['id' => $kader->id]);
+    }
+
+    /** @dataProvider jenisPetugas */
+    public function test_admin_mengubah_dan_mereset_sandi_petugas(string $role): void
+    {
+        $admin   = $this->akun(User::ROLE_ADMIN);
+        $petugas = $this->akun($role);
+        $lama    = $petugas->password;
+
+        $this->actingAs($admin)
+            ->put("/admin/{$role}/{$petugas->id}", ['name' => 'Nama Baru', 'email' => $petugas->email])
+            ->assertRedirect("/admin/{$role}");
+        $this->assertSame('Nama Baru', $petugas->fresh()->name);
+
+        $this->actingAs($admin)
+            ->put("/admin/{$role}/{$petugas->id}/reset-sandi")
+            ->assertRedirect("/admin/{$role}")
             ->assertSessionHas('sandi_sementara');
 
-        $kader->refresh();
-        $this->assertNotSame($lama, $kader->password);
-        $this->assertTrue($kader->must_change_password);
+        $petugas->refresh();
+        $this->assertNotSame($lama, $petugas->password);
+        $this->assertTrue($petugas->must_change_password);
+    }
+
+    public function test_akun_admin_tidak_bisa_dibuat_atau_diubah_lewat_aplikasi(): void
+    {
+        $admin = $this->akun(User::ROLE_ADMIN);
+
+        // Tidak ada route untuk mengelola admin
+        $this->actingAs($admin)->get('/admin/admin')->assertNotFound();
+        $this->actingAs($admin)->post('/admin/admin', ['name' => 'X'])->assertNotFound();
+
+        // Mengubah role lewat form ubah juga diabaikan
+        $kader = $this->akun(User::ROLE_KADER);
+        $this->actingAs($admin)
+            ->put("/admin/kader/{$kader->id}", ['name' => 'Kader', 'email' => $kader->email, 'role' => User::ROLE_ADMIN])
+            ->assertRedirect('/admin/kader');
+        $this->assertSame(User::ROLE_KADER, $kader->fresh()->role);
     }
 
     // ---------- Tampilan dengan data seeder asli ----------
@@ -370,6 +433,7 @@ class AuthorizationTest extends TestCase
     {
         $this->seed();
 
+        $admin = User::where('email', 'admin@email.com')->firstOrFail();
         $kader = User::where('email', 'kader@email.com')->firstOrFail();
         $bidan = User::where('email', 'bidan@email.com')->firstOrFail();
 
@@ -397,7 +461,8 @@ class AuthorizationTest extends TestCase
         $this->actingAs($bidan)->get('/bidan/balita')->assertOk()->assertDontSee('+ Tambah Balita');
         $this->actingAs($bidan)->get('/bidan/pemeriksaan')->assertOk()->assertDontSee('+ Tambah Pemeriksaan');
         $this->actingAs($bidan)->get('/bidan/dashboard')->assertOk();
-        $this->actingAs($bidan)->get('/bidan/kader')->assertOk()->assertSee('kader@email.com');
+        $this->actingAs($admin)->get('/admin/kader')->assertOk()->assertSee('kader@email.com');
+        $this->actingAs($admin)->get('/admin/bidan')->assertOk()->assertSee('bidan@email.com');
         $this->actingAs($bidan)->get('/bidan/laporan')->assertOk();
         $this->actingAs($kader)->get('/kader/laporan')->assertOk();
 

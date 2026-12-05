@@ -1,60 +1,58 @@
 # SIM Posyandu Balita (Kelompok 3)
 
-Sistem Informasi Manajemen Posyandu Balita berbasis Laravel.
+Sistem Informasi Manajemen Posyandu Balita berbasis Laravel 12.
 
 ## Cara menjalankan
 
-1. Clone repository ini, lalu masuk ke foldernya.
-2. Jalankan: `composer install`
-3. Salin `.env.example` menjadi `.env`, lalu jalankan: `php artisan key:generate`
-4. Nyalakan MySQL di XAMPP, lalu buat database kosong bernama `posyandu_balita` di phpMyAdmin.
-5. Jalankan: `php artisan migrate:fresh --seed`
-6. Jalankan: `php artisan serve`, lalu buka http://127.0.0.1:8000
+1. `composer install`
+2. Salin `.env.example` menjadi `.env`, lalu `php artisan key:generate`
+3. Buat database kosong `posyandu_balita` di phpMyAdmin (MySQL XAMPP menyala)
+4. `php artisan migrate:fresh --seed` (menghapus semua tabel, hanya untuk database pengembangan)
+5. `php artisan serve`, lalu buka http://127.0.0.1:8000
 
 ## Akun demo (kata sandi: `password`)
 
-| Role | Email | Dashboard setelah login | Hak akses ringkas |
-|---|---|---|---|
-| Kader | kader@email.com | `/kader/dashboard` | Kelola balita & akun orang tua, input pemeriksaan, jadwal kegiatan, menjadwalkan imunisasi, laporan |
-| Bidan | bidan@email.com | `/bidan/dashboard` | Kelola akun kader, menandai imunisasi Selesai, lihat data dan laporan |
-| Orang tua | wali1@email.com, wali2@email.com, wali3@email.com | `/orang-tua/dashboard` | Lihat data dan riwayat anak sendiri |
+| Role | Email |
+|---|---|
+| Super Admin | admin@email.com |
+| Kader | kader@email.com |
+| Bidan | bidan@email.com |
+| Orang tua | wali1@email.com, wali2@email.com, wali3@email.com |
 
-## Matriks hak akses (RBAC)
+## Hak akses (RBAC)
 
-| Fitur | Kader | Bidan | Orang tua |
-|---|:---:|:---:|:---:|
-| Login, logout, ganti kata sandi | Ya | Ya | Ya |
-| Kelola akun kader (buat, ubah, reset sandi, hapus) | Tidak | **Ya** | Tidak |
-| Data balita & akun orang tua (tambah, ubah, hapus, reset sandi) | **Ya** | Lihat saja | Tidak |
-| Input pemeriksaan | **Ya** | Lihat saja | Tidak |
-| Jadwal kegiatan (tambah, ubah, selesai, hapus) | **Ya** | Lihat saja | Tidak |
-| Menjadwalkan imunisasi (tambah, ubah, hapus) | Ya | Ya | Tidak |
-| **Menandai imunisasi "Selesai"** | Tidak | **Ya** | Tidak |
-| Laporan (hanya baca) | Ya | Ya | Tidak |
-| Riwayat dan data anak sendiri | Tidak | Tidak | **Ya** |
+| Fitur | Super Admin | Kader | Bidan | Orang tua |
+|---|:---:|:---:|:---:|:---:|
+| Akun bidan dan kader | **Kelola** | - | - | - |
+| Balita, akun orang tua, pemeriksaan, foto, jadwal kegiatan | Lihat | **Kelola** | Lihat | Lihat milik anaknya |
+| Imunisasi | Lihat | Lihat | **Kelola** | Lihat milik anaknya |
+| Laporan (cetak PDF, unduh Excel) | Ya | Ya | Ya | - |
 
-### Alasan pembagian role
+- Akun Super Admin hanya dari seeder. Bidan dan kader dibuat Super Admin. Akun orang tua dibuat otomatis oleh kader saat mendaftarkan balita.
+- Role disimpan di `users.role` dan dijaga middleware `CekRole` di sisi server. Belum login diarahkan ke `/login`, role tidak sesuai mendapat 403.
+- Foto disimpan di penyimpanan privat dan hanya bisa dibuka setelah login sesuai hak akses.
 
-- **Kader** adalah petugas lapangan yang mengelola data harian: balita, wali, pemeriksaan, dan jadwal.
-- **Bidan** adalah tenaga kesehatan sekaligus penanggung jawab Posyandu. Menyatakan imunisasi telah diberikan adalah tindakan medis, jadi hanya bidan yang boleh menandainya Selesai. Bidan juga yang menentukan siapa yang menjadi kader.
-- **Orang tua** hanya boleh melihat data anaknya sendiri. Datanya diambil dari `Auth::user()->toddler`, bukan dari parameter URL, sehingga tidak bisa membuka data anak lain.
+## Business workflow
 
-### Aliran pembuatan akun
+**Workflow utama: siklus imunisasi** (`App\Services\ImunisasiService`)
 
-Bidan (akun puncak, dibuat lewat seeder) membuat akun kader, lalu kader membuat akun orang tua. Pemberi akses selalu setingkat atau lebih tinggi daripada yang menerima, sehingga kader tidak bisa membuat akun bidan untuk dirinya sendiri.
+```
+Bidan menjadwalkan -> Terjadwal --(bidan menekan Selesai)--> Selesai (terkunci)
+```
 
-Respons penolakan: belum login diarahkan ke `/login` (konsep 401); sudah login tetapi role tidak sesuai mendapat halaman **403**.
+Saat **Selesai**, satu `DB::transaction` mengubah status dan membuat jadwal imunisasi berikutnya (bila diisi). Jika salah satu gagal, semuanya dibatalkan (rollback).
 
-## Cara kerja authorization
+Business rule:
+- Hanya Terjadwal -> Selesai yang valid. Selesai dua kali ditolak.
+- Tidak boleh Selesai sebelum tanggalnya.
+- Data Selesai terkunci (tidak bisa diubah, dihapus, atau dikembalikan).
+- Jadwal berikutnya tidak dibuat ganda. Vaksin sejenis di tanggal yang sama untuk satu balita ditolak.
+- Hanya bidan yang mengelola imunisasi.
 
-- Role disimpan di kolom `users.role` (`kader`, `bidan`, `orang_tua`). Konstantanya ada di `App\Models\User`.
-- `App\Http\Middleware\CekRole` (alias `role`, didaftarkan di `bootstrap/app.php`) menerima satu atau lebih role, contoh `role:bidan` atau `role:kader,bidan`.
-- Route dikelompokkan per area di `routes/web.php` dengan `['auth', 'role:...', 'sandi.diganti']`.
-- Menu samping berbeda per role, tetapi menu hanya tampilan. Perlindungan sebenarnya ada di middleware sisi server.
-- Tombol tulis disembunyikan dari bidan di halaman yang dipakai bersama, dan route tulisnya juga tidak bisa dibuka bidan (403).
+**Workflow lain (juga memakai transaction):**
+- Pendaftaran balita: akun orang tua dan data balita dibuat bersama (`users`, `toddlers`). Jika gagal, akun dan foto dibatalkan.
+- Pemeriksaan: data dan maksimal 3 foto disimpan bersama (`examinations`, `examination_photos`). Pemeriksaan bulan lalu terkunci.
 
-## Integritas data
+## Pengujian
 
-- Pemeriksaan: satu balita hanya boleh punya satu pemeriksaan per hari (validasi dan constraint unik database).
-- Imunisasi: satu balita tidak boleh punya imunisasi sejenis pada tanggal yang sama (validasi dan constraint unik database).
-- Kolom `user_id` pada pemeriksaan dan imunisasi mencatat akun yang menginput. Bila akun itu dihapus, riwayat tetap ada dan `user_id` menjadi kosong.
+`php artisan test` (mencakup hak akses, super admin, workflow, foto, dan laporan).

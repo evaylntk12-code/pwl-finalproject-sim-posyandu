@@ -168,7 +168,6 @@ body.auth{height:auto;min-height:100vh;overflow:auto;display:grid;place-items:ce
 .btn-masuk{display:block;width:100%;text-align:center;border:0;border-radius:99px;padding:12px;font:inherit;font-size:16px;font-weight:700;background:#ffb8cf;color:#6b1536;cursor:pointer}
 .btn-masuk:hover{background:#ffcfdf}
 .auth-foot{text-align:center;margin:16px 0 0;font-size:13px}
-.auth-demo{text-align:center;margin:10px 0 0;font-size:11px;opacity:.75}
  
 /* Dashboard: kartu jadwal, imunisasi, profil */
 .stat{display:flex;gap:14px;align-items:center}
@@ -257,7 +256,29 @@ body.auth{height:auto;min-height:100vh;overflow:auto;display:grid;place-items:ce
 .bar .fg-cari{max-width:260px}
 /* Pagination */
 .pagination{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:0 0 16px}
-.hal{display:inline-block;min-width:36px;padding:7px 12px;text-align:center;border:1.5px solid var(--bd);borderradius:10px;background:var(--cd);color:var(--tx);font-weight:700;text-decoration:none}
+.hal{display:inline-block;min-width:36px;padding:7px 12px;text-align:center;border:1.5px solid var(--bd);border-radius:10px;background:var(--cd);color:var(--tx);font-weight:700;text-decoration:none}
 a.hal:hover{background:var(--so)}
 .hal.aktif{background:var(--pr);border-color:var(--pr);color:#fff}
 .hal.nonaktif{background:var(--bg);color:var(--mu);cursor:default}
+.avatar{overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.avatar.kecil{width:40px;height:40px;border-radius:12px;flex-shrink:0}
+.avatar.kecil i{font-size:18px}
+.sel-nama{display:flex;align-items:center;gap:10px}
+.foto-form{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:10px}
+.foto-form .avatar{width:96px;height:96px;border-radius:24px}
+
+.jadwal-card .tautan{color:#fff;font-weight:700}
+.jadwal-card .tautan:hover{color:#fff;text-decoration-thickness:2px}
+.jadwal-card .daftar{margin:6px 0 10px;padding-left:18px}
+
+.galeri-mini{display:flex;gap:6px;flex-wrap:wrap}
+.foto-mini{width:44px;height:44px;padding:0;border:1.5px solid var(--bd);border-radius:10px;overflow:hidden;background:var(--cd);cursor:zoom-in}
+.foto-mini img{width:100%;height:100%;object-fit:cover;display:block}
+.foto-mini:hover{border-color:var(--pr)}
+.foto-lama{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px}
+.foto-lama img{width:96px;height:96px;object-fit:cover;border-radius:14px;border:1.5px solid var(--bd)}
+.foto-besar{max-width:100%;max-height:70vh;display:block;margin:0 auto;border-radius:12px}
+
+/* Foto hanya tampil di layar, tidak ikut tercetak */
+@media print{.tdk-cetak{display:none !important}}

@@ -62,7 +62,12 @@
             @forelse ($balita as $b)
                 <tr>
                     <td>{{ $balita->firstItem() + $loop->index }}</td>
-                    <td>{{ $b->name }}</td>
+                    <td>
+                        <div class="sel-nama">
+                            @include('partials.avatar-balita', ['balita' => $b, 'ukuran' => 'kecil'])
+                            <span>{{ $b->name }}</span>
+                        </div>
+                    </td>
                     <td>{{ $b->birth_date->format('d-m-Y') }}</td>
                     <td>{{ $b->usia }} bulan</td>
                     <td>{{ $b->gender === 'P' ? 'Perempuan' : 'Laki-laki' }}</td>
@@ -133,9 +138,7 @@
 @foreach ($balita as $b)
     <dialog id="detail-{{ $b->id }}" onclick="if (event.target === this) this.close()">
         <div class="modal-head">
-            <div class="avatar {{ $b->gender === 'L' ? 'laki' : '' }}">
-                <i class="fa-solid {{ $b->gender === 'P' ? 'fa-child-dress' : 'fa-child' }}"></i>
-            </div>
+            @include('partials.avatar-balita', ['balita' => $b])
             <div>
                 <h3>{{ $b->name }}</h3>
                 <span class="badge {{ $b->gender === 'P' ? 'pink' : '' }}">

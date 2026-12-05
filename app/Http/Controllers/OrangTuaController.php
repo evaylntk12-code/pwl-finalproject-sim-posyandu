@@ -28,6 +28,7 @@ class OrangTuaController extends Controller
         }
 
         $riwayat = $anak->examinations()
+            ->with('photos')
             ->when($tahun !== 'semua', fn ($q) => $q->whereYear('examination_date', (int) $tahun))
             ->orderByDesc('examination_date')
             ->get();

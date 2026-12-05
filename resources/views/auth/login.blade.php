@@ -24,7 +24,6 @@
         <button class="btn-masuk" type="submit">Masuk</button>
     </form>
 
-    <p class="auth-foot">Belum punya akun? Hubungi kader Posyandu</p>
-    <p class="auth-demo">Akun demo (kata sandi: password): kader@email.com atau wali1@email.com</p>
+    <p class="auth-foot">Belum punya akun? Orang tua hubungi kader Posyandu, petugas hubungi admin.</p>
 </div>
 @endsection

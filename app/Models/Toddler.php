@@ -14,6 +14,7 @@ class Toddler extends Model
         'name',
         'birth_date',
         'gender',
+        'photo',
     ];
 
     protected function casts(): array
@@ -25,6 +26,15 @@ class Toddler extends Model
     protected function usia(): Attribute
     {
         return Attribute::get(fn () => (int) $this->birth_date->diffInMonths(now()));
+    }
+
+    // Alamat foto lewat route terlindungi (bukan URL file langsung). Kosong bila belum ada foto.
+    // Parameter v = waktu ubah, supaya browser memuat ulang saat foto diganti.
+    protected function fotoUrl(): Attribute
+    {
+        return Attribute::get(fn () => $this->photo
+            ? route('balita.foto', ['balita' => $this, 'v' => $this->updated_at?->timestamp])
+            : null);
     }
 
     // Akun orang tua pemilik balita

@@ -3,12 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\MembuatSandiSementara;
+use App\Models\Examination;
+use App\Models\ExaminationPhoto;
 use App\Models\Toddler;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Storage;
 
 class BalitaController extends Controller
 {
@@ -68,24 +71,36 @@ class BalitaController extends Controller
     {
         $validated = $request->validate($this->aturan(), $this->pesan(), $this->atribut());
 
-        DB::transaction(function () use ($validated) {
-            $akun = User::create([
-                'name'                 => $validated['guardian_name'],
-                'email'                => $validated['email'],
-                'password'             => Hash::make($validated['password']), // disimpan dalam bentuk hash
-                'role'                 => User::ROLE_ORANG_TUA,
-                'phone'                => $validated['phone'] ?? null,
-                'address'              => $validated['address'] ?? null,
-                'must_change_password' => true, // wajib ganti kata sandi saat masuk pertama
-            ]);
+        // Foto (opsional) disimpan di penyimpanan privat dengan nama acak
+        $foto = $request->file('photo')?->store('balita', 'local');
 
-            Toddler::create([
-                'user_id'    => $akun->id,
-                'name'       => $validated['name'],
-                'birth_date' => $validated['birth_date'],
-                'gender'     => $validated['gender'],
-            ]);
-        });
+        try {
+            DB::transaction(function () use ($validated, $foto) {
+                $akun = User::create([
+                    'name'                 => $validated['guardian_name'],
+                    'email'                => $validated['email'],
+                    'password'             => Hash::make($validated['password']), // disimpan dalam bentuk hash
+                    'role'                 => User::ROLE_ORANG_TUA,
+                    'phone'                => $validated['phone'] ?? null,
+                    'address'              => $validated['address'] ?? null,
+                    'must_change_password' => true, // wajib ganti kata sandi saat masuk pertama
+                ]);
+
+                Toddler::create([
+                    'user_id'    => $akun->id,
+                    'name'       => $validated['name'],
+                    'birth_date' => $validated['birth_date'],
+                    'gender'     => $validated['gender'],
+                    'photo'      => $foto,
+                ]);
+            });
+        } catch (\Throwable $e) {
+            // Simpan ke database gagal: file yang sudah terunggah dihapus agar tidak jadi file sisa
+            if ($foto) {
+                Storage::disk('local')->delete($foto);
+            }
+            throw $e;
+        }
 
         return redirect()
             ->route('kader.balita.index')
@@ -105,20 +120,38 @@ class BalitaController extends Controller
     {
         $validated = $request->validate($this->aturan($balita), $this->pesan(), $this->atribut());
 
-        DB::transaction(function () use ($validated, $balita) {
-            $balita->update([
-                'name'       => $validated['name'],
-                'birth_date' => $validated['birth_date'],
-                'gender'     => $validated['gender'],
-            ]);
+        // Foto: pilih file baru = ganti, centang "Hapus foto" = hapus, selain itu foto lama dipertahankan
+        $fotoLama  = $balita->photo;
+        $fotoBaru  = $request->file('photo')?->store('balita', 'local');
+        $fotoAkhir = $fotoBaru ?? ($request->boolean('remove_photo') ? null : $fotoLama);
 
-            $balita->user->update([
-                'name'    => $validated['guardian_name'],
-                'email'   => $validated['email'],
-                'phone'   => $validated['phone'] ?? null,
-                'address' => $validated['address'] ?? null,
-            ]);
-        });
+        try {
+            DB::transaction(function () use ($validated, $balita, $fotoAkhir) {
+                $balita->update([
+                    'name'       => $validated['name'],
+                    'birth_date' => $validated['birth_date'],
+                    'gender'     => $validated['gender'],
+                    'photo'      => $fotoAkhir,
+                ]);
+
+                $balita->user->update([
+                    'name'    => $validated['guardian_name'],
+                    'email'   => $validated['email'],
+                    'phone'   => $validated['phone'] ?? null,
+                    'address' => $validated['address'] ?? null,
+                ]);
+            });
+        } catch (\Throwable $e) {
+            if ($fotoBaru) {
+                Storage::disk('local')->delete($fotoBaru);
+            }
+            throw $e;
+        }
+
+        // Berhasil: file lama yang sudah tidak dipakai dihapus
+        if ($fotoLama && $fotoLama !== $fotoAkhir) {
+            Storage::disk('local')->delete($fotoLama);
+        }
 
         return redirect()
             ->route('kader.balita.index')
@@ -128,17 +161,35 @@ class BalitaController extends Controller
     // DELETE: hapus balita, lalu akun orang tuanya
     public function destroy(Toddler $balita)
     {
+        $foto = $balita->photo;
+
+        // Baris pemeriksaan (dan fotonya) ikut terhapus oleh CASCADE di database, tetapi FILE-nya tidak.
+        // Daftar lokasi file dicatat dulu, lalu dihapus setelah data berhasil dihapus.
+        $fotoPemeriksaan = ExaminationPhoto::whereIn(
+            'examination_id',
+            Examination::where('toddler_id', $balita->id)->select('id')
+        )->pluck('path')->all();
+
         DB::transaction(function () use ($balita) {
             $akun = $balita->user;
 
             // Pemeriksaan dan imunisasi ikut terhapus otomatis (CASCADE di database)
             $balita->delete();
 
-            // Akun dihapus setelah balita (aturan RESTRICT). Akun kader dan admin tidak pernah dihapus lewat sini.
+            // Akun dihapus setelah balita (aturan RESTRICT). Akun kader tidak pernah dihapus lewat sini.
             if ($akun->role === User::ROLE_ORANG_TUA) {
                 $akun->delete();
             }
         });
+
+        // File foto ikut dihapus setelah data berhasil dihapus
+        if ($foto) {
+            Storage::disk('local')->delete($foto);
+        }
+
+        if ($fotoPemeriksaan !== []) {
+            Storage::disk('local')->delete($fotoPemeriksaan);
+        }
 
         return redirect()
             ->route('kader.balita.index')
@@ -175,6 +226,9 @@ class BalitaController extends Controller
                 'after_or_equal:' . now()->subYears(5)->toDateString(), // balita maksimal 5 tahun
             ],
             'gender'        => ['required', Rule::in(['L', 'P'])],
+            // Foto opsional: gambar JPG/PNG maksimal 2 MB (2048 KB). SVG tidak diterima.
+            'photo'         => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
+            'remove_photo'  => ['nullable', 'boolean'],
             'guardian_name' => ['required', 'string', 'max:255'],
             'phone'         => ['nullable', 'regex:/^[0-9+\-\s]{8,20}$/'],
             'address'       => ['nullable', 'string', 'max:500'],
@@ -209,6 +263,10 @@ class BalitaController extends Controller
             'birth_date.after_or_equal'  => 'Balita berusia maksimal 5 tahun.',
             'phone.regex'                => 'No. HP hanya boleh berisi angka, spasi, tanda + dan - (8 sampai 20 karakter).',
             'email.unique'               => 'Email ini sudah terdaftar.',
+            'photo.image'                => 'Foto harus berupa gambar.',
+            'photo.mimes'                => 'Foto harus berformat JPG atau PNG.',
+            'photo.max'                  => 'Ukuran foto maksimal 2 MB.',
+            'photo.uploaded'             => 'Foto gagal diunggah. Pastikan ukurannya tidak lebih dari 2 MB.',
         ];
     }
 
@@ -218,6 +276,7 @@ class BalitaController extends Controller
             'name'          => 'Nama balita',
             'birth_date'    => 'Tanggal lahir',
             'gender'        => 'Jenis kelamin',
+            'photo'         => 'Foto balita',
             'guardian_name' => 'Nama wali',
             'phone'         => 'No. HP',
             'address'       => 'Alamat',

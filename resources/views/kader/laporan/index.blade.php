@@ -61,6 +61,10 @@
     <button class="btn btn-outline" type="button" onclick="window.print()">
         <i class="fa-solid fa-print"></i> Cetak PDF
     </button>
+    {{-- Mengirim form yang sama ke rute Excel, jadi memakai pilihan filter yang sedang tampil di form --}}
+    <button class="btn btn-outline" type="submit" formaction="{{ route($ruteExcel) }}">
+        <i class="fa-solid fa-file-excel"></i> Cetak Excel
+    </button>
 </form>
 
 {{-- Tab: bulan, tahun, dan balita ikut terbawa --}}
@@ -82,6 +86,8 @@
             <tr>
                 <th>No</th><th>Nama Balita</th><th>Tanggal</th><th>BB (kg)</th><th>TB (cm)</th>
                 <th>L. Kepala (cm)</th><th>L. Lengan (cm)</th><th>Status Gizi</th><th>Catatan</th>
+                {{-- Foto hanya tampil di layar (kelas tdk-cetak disembunyikan saat dicetak) --}}
+                <th class="tdk-cetak">Foto</th>
             </tr>
         </thead>
         <tbody>
@@ -96,10 +102,11 @@
                     <td>{{ $p->arm_circumference }}</td>
                     <td>@include('partials.badge-gizi', ['status' => $p->nutrition_status])</td>
                     <td>{{ $p->notes ?: '-' }}</td>
+                    <td class="tdk-cetak">@include('partials.foto-pemeriksaan', ['pemeriksaan' => $p])</td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="9">
+                    <td colspan="10">
                         @include('partials.empty', [
                             'ikon'  => 'fa-weight-scale',
                             'judul' => 'Tidak ada data pemeriksaan',
@@ -175,4 +182,9 @@
 @endif
 
 <p class="hint"><i class="fa-solid fa-circle-info"></i> Laporan bersifat arsip: data hanya bisa dilihat dan dicetak, tidak bisa diubah.</p>
+
+{{-- Popup perbesar foto: hanya dibutuhkan di tab Pemeriksaan --}}
+@if ($tab === 'pemeriksaan')
+    @include('partials.dialog-foto')
+@endif
 @endsection

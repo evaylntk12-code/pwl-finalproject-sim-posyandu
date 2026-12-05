@@ -2,16 +2,45 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\User;
 use App\Models\Examination;
 use App\Models\Immunization;
 use App\Models\Schedule;
 use App\Models\Toddler;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 
 class DashboardController extends Controller
 {
-        public function bidan()
+    public function admin()
+    {
+        $tahun = now()->year;
+        $bulan = now()->month;
+
+        // Gizi kurang dan gizi lebih sama-sama perlu tindak lanjut
+        $perluPerhatian = Examination::with('toddler')
+            ->whereYear('examination_date', $tahun)
+            ->whereMonth('examination_date', $bulan)
+            ->whereIn('nutrition_status', ['Gizi Kurang', 'Gizi Lebih'])
+            ->orderBy('examination_date')
+            ->get();
+
+        return view('admin.dashboard', [
+            'jumlahBidan'       => User::where('role', User::ROLE_BIDAN)->count(),
+            'jumlahKader'       => User::where('role', User::ROLE_KADER)->count(),
+            'jumlahOrangTua'    => User::where('role', User::ROLE_ORANG_TUA)->count(),
+            'jumlahBalita'      => Toddler::count(),
+            'jumlahPemeriksaan' => Examination::whereYear('examination_date', $tahun)
+                ->whereMonth('examination_date', $bulan)
+                ->count(),
+            'perluPerhatian'    => $perluPerhatian,
+            'imunisasiTerjadwal' => Immunization::with('toddler')
+                ->where('status', 'Terjadwal')
+                ->orderBy('immunization_date')
+                ->get(),
+        ]);
+    }
+
+    public function bidan()
     {
         $tahun = now()->year;
         $bulan = now()->month;
@@ -45,6 +74,7 @@ class DashboardController extends Controller
             'imunisasiTerjadwal'
         ));
     }
+
     public function kader()
     {
         $tahun = now()->year;

@@ -42,10 +42,17 @@
                             <i class="fa-solid fa-pen-to-square"></i>
                         </a>
 
-                        <button type="button" class="btn btn-outline btn-sm btn-reset"
-                                onclick="document.getElementById('selesai-jadwal-{{ $j->id }}').showModal()">
-                            <i class="fa-solid fa-circle-check"></i> Selesai
-                        </button>
+                        @if ($j->activity_date->greaterThan(today()))
+                            <button type="button" class="btn btn-outline btn-sm btn-reset" disabled
+                                    title="Belum bisa ditandai selesai sebelum tanggalnya">
+                                <i class="fa-solid fa-circle-check"></i> Selesai
+                            </button>
+                        @else
+                            <button type="button" class="btn btn-outline btn-sm btn-reset"
+                                    onclick="document.getElementById('selesai-jadwal-{{ $j->id }}').showModal()">
+                                <i class="fa-solid fa-circle-check"></i> Selesai
+                            </button>
+                        @endif
 
                         <form method="POST" action="{{ route('kader.jadwal.destroy', $j) }}">
                             @csrf
@@ -99,10 +106,17 @@
                             <i class="fa-solid fa-pen-to-square"></i>
                         </a>
 
-                        <button type="button" class="btn btn-outline btn-sm btn-reset"
-                                onclick="document.getElementById('selesai-imunisasi-{{ $i->id }}').showModal()">
-                            <i class="fa-solid fa-circle-check"></i> Selesai
-                        </button>
+                        @if ($i->immunization_date->greaterThan(today()))
+                            <button type="button" class="btn btn-outline btn-sm btn-reset" disabled
+                                    title="Belum bisa ditandai selesai sebelum tanggalnya">
+                                <i class="fa-solid fa-circle-check"></i> Selesai
+                            </button>
+                        @else
+                            <button type="button" class="btn btn-outline btn-sm btn-reset"
+                                    onclick="document.getElementById('selesai-imunisasi-{{ $i->id }}').showModal()">
+                                <i class="fa-solid fa-circle-check"></i> Selesai
+                            </button>
+                        @endif
 
                         <form method="POST" action="{{ route('bidan.imunisasi.destroy', $i) }}">
                             @csrf
@@ -165,7 +179,11 @@
         </div>
         <div class="modal-body">
             <p class="konfirmasi">Imunisasi <b>{{ $i->vaccine_type }}</b> untuk <b>{{ $i->toddler->name }}</b>
-                akan dipindahkan ke Laporan dan tidak bisa diubah lagi.</p>
+                akan dipindahkan ke Laporan dan tidak bisa diubah lagi.
+                @if ($i->next_date)
+                    Jadwal imunisasi berikutnya ({{ $i->next_date->format('d-m-Y') }}) akan dibuat otomatis.
+                @endif
+            </p>
         </div>
         <div class="modal-foot">
             <form method="dialog"><button class="btn btn-outline">Batal</button></form>

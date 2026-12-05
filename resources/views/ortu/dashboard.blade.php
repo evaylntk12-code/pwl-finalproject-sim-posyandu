@@ -7,9 +7,7 @@
 
 {{-- Profil anak --}}
 <div class="card profil-anak">
-    <div class="avatar {{ $anak->gender === 'L' ? 'laki' : '' }}">
-        <i class="fa-solid {{ $anak->gender === 'P' ? 'fa-child-dress' : 'fa-child' }}"></i>
-    </div>
+    @include('partials.avatar-balita', ['balita' => $anak])
     <div>
         <h3>{{ $anak->name }}</h3>
         <span class="muted">{{ $anak->usia }} bulan</span> ·

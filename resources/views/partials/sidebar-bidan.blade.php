@@ -1,12 +1,11 @@
 @php
     // [nama route, ikon, label, pola route untuk menu aktif (boleh lebih dari satu)]
     $menu = [
-        ['bidan.dashboard',         'fa-house',        'Dashboard',          'bidan.dashboard'],
-        ['bidan.kader.index',       'fa-user-nurse',   'Akun Kader',         'bidan.kader.*'],
-        ['bidan.balita.index',      'fa-baby',         'Data Balita',        'bidan.balita.*'],
-        ['bidan.pemeriksaan.index', 'fa-weight-scale', 'Pemeriksaan',        'bidan.pemeriksaan.*'],
-        ['bidan.jadwal.index',      'fa-syringe',      'Jadwal & Imunisasi', ['bidan.jadwal.*', 'bidan.imunisasi.*']],
-        ['bidan.laporan.index',     'fa-file-lines',   'Laporan',            'bidan.laporan.*'],
+        ['bidan.dashboard',       'fa-house',        'Dashboard',          'bidan.dashboard'],
+        ['bidan.balita.index',    'fa-baby',         'Data Balita',        'bidan.balita.*'],
+        ['bidan.pemeriksaan.index', 'fa-weight-scale', 'Pemeriksaan',      'bidan.pemeriksaan.*'],
+        ['bidan.jadwal.index',    'fa-syringe',      'Jadwal & Imunisasi', ['bidan.jadwal.*', 'bidan.imunisasi.*']],
+        ['bidan.laporan.index',   'fa-file-lines',   'Laporan',            'bidan.laporan.*'],
     ];
 @endphp
 

@@ -26,7 +26,7 @@
         <thead>
             <tr>
                 <th>No</th><th>Tanggal</th><th>BB (kg)</th><th>TB (cm)</th>
-                <th>L. Kepala (cm)</th><th>L. Lengan (cm)</th><th>Status Gizi</th><th>Catatan</th>
+                <th>L. Kepala (cm)</th><th>L. Lengan (cm)</th><th>Status Gizi</th><th>Catatan</th><th>Foto</th>
             </tr>
         </thead>
         <tbody>
@@ -40,10 +40,11 @@
                     <td>{{ $p->arm_circumference }}</td>
                     <td>@include('partials.badge-gizi', ['status' => $p->nutrition_status])</td>
                     <td>{{ $p->notes ?: '-' }}</td>
+                    <td>@include('partials.foto-pemeriksaan', ['pemeriksaan' => $p])</td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="8">
+                    <td colspan="9">
                         @include('partials.empty', [
                             'ikon'  => 'fa-chart-line',
                             'judul' => 'Belum ada riwayat pemeriksaan',
@@ -57,4 +58,6 @@
 </div>
 
 <p class="hint"><i class="fa-solid fa-circle-info"></i> Data diisi oleh kader posyandu setiap pemeriksaan dan tidak bisa diubah di sini.</p>
+
+@include('partials.dialog-foto')
 @endsection

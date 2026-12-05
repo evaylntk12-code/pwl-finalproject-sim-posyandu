@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\AturanBisnisException;
 use App\Models\Immunization;
 use App\Models\Toddler;
+use App\Services\ImunisasiService;
 use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
@@ -85,18 +87,32 @@ class ImunisasiController extends Controller
             ->with('success', 'Jadwal imunisasi berhasil dihapus.');
     }
 
-    // SELESAI: tandai imunisasi sudah diberikan. Ubah status menjadi Selesai (data pindah ke Laporan dan terkunci)
-    public function selesai(Immunization $imunisasi)
+    // SELESAI: tandai imunisasi sudah diberikan (Terjadwal -> Selesai, data pindah ke Laporan dan terkunci).
+    // Aturan dan transaction-nya ada di ImunisasiService. Controller hanya menerjemahkan hasilnya ke pesan.
+    public function selesai(Request $request, Immunization $imunisasi, ImunisasiService $layanan)
     {
-        if ($imunisasi->status === 'Selesai') {
-            return redirect()->route($this->tujuan())->with('error', 'Imunisasi ini sudah selesai.');
+        try {
+            $hasil = $layanan->selesaikan($imunisasi, $request->user());
+        } catch (AturanBisnisException $e) {
+            // Pelanggaran aturan bisnis: pesannya aman ditampilkan apa adanya
+            return redirect()->route($this->tujuan())->with('error', $e->getMessage());
+        } catch (\Throwable $e) {
+            // Kesalahan teknis: dicatat untuk pengembang, pengguna hanya melihat pesan umum
+            report($e);
+
+            return redirect()->route($this->tujuan())
+                ->with('error', 'Imunisasi gagal diproses. Tidak ada data yang diubah. Silakan coba lagi.');
         }
 
-        $imunisasi->update(['status' => 'Selesai']);
+        $pesan = 'Imunisasi ditandai selesai dan dipindahkan ke Laporan.';
 
-        return redirect()
-            ->route($this->tujuan())
-            ->with('success', 'Imunisasi ditandai selesai dan dipindahkan ke Laporan.');
+        if ($hasil['berikutnya']) {
+            $pesan .= ' Jadwal imunisasi berikutnya (' . $hasil['berikutnya']->immunization_date->format('d-m-Y') . ') dibuat otomatis.';
+        } elseif ($hasil['sudahAda']) {
+            $pesan .= ' Jadwal imunisasi berikutnya sudah ada, jadi tidak dibuat lagi.';
+        }
+
+        return redirect()->route($this->tujuan())->with('success', $pesan);
     }
 
     // ---------- Bagian pendukung ----------
@@ -130,7 +146,7 @@ class ImunisasiController extends Controller
                 'required',
                 'date',
                 // Balita yang sama tidak boleh punya imunisasi sejenis pada tanggal yang sama.
-                // whereDate dipakai agar pembandingan tanggal benar di MySQL.
+                // whereDate dipakai agar pembandingan tanggal benar di MySQL maupun SQLite.
                 // Saat ubah data, baris yang sedang diedit tidak dihitung duplikat.
                 function (string $atribut, mixed $nilai, Closure $gagal) use ($request, $imunisasi) {
                     $ganda = Immunization::where('toddler_id', $request->input('toddler_id'))

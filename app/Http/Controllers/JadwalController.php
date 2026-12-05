@@ -80,8 +80,15 @@ class JadwalController extends Controller
     // SELESAI: ubah status menjadi Selesai (data pindah ke Laporan dan terkunci)
     public function selesai(Schedule $jadwal)
     {
+        // Transisi yang valid hanya Terjadwal -> Selesai
         if ($jadwal->status === 'Selesai') {
             return redirect()->route('kader.jadwal.index')->with('error', 'Jadwal ini sudah selesai.');
+        }
+
+        // Tidak boleh ditandai selesai sebelum tanggal kegiatannya
+        if ($jadwal->activity_date->greaterThan(today())) {
+            return redirect()->route('kader.jadwal.index')
+                ->with('error', 'Jadwal belum bisa ditandai selesai sebelum tanggalnya (' . $jadwal->activity_date->format('d-m-Y') . ').');
         }
 
         $jadwal->update(['status' => 'Selesai']);

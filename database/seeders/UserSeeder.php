@@ -10,20 +10,30 @@ class UserSeeder extends Seeder
 {
     public function run(): void
     {
-        // Akun bidan = akun puncak. Hanya dibuat lewat seeder, karena tidak ada
-        // role di atasnya yang bisa membuatnya. Kata sandi demo: "password"
+        // Super admin = akun puncak. Hanya dibuat lewat seeder, karena tidak ada
+        // menu atau role yang bisa membuatnya. Kata sandi demo: "password"
         User::create([
-            'name'                 => 'Ajeng',
+            'name'                 => 'Super Admin',
+            'email'                => 'admin@email.com',
+            'password'             => Hash::make('password'),
+            'role'                 => User::ROLE_ADMIN,
+            'must_change_password' => false,
+        ]);
+
+        // Akun bidan demo. Di pemakaian nyata, akun bidan dibuat oleh admin lewat menu Akun Bidan.
+        // Kata sandi demo: "password"
+        User::create([
+            'name'                 => 'Nama Bidan',
             'email'                => 'bidan@email.com',
             'password'             => Hash::make('password'),
             'role'                 => User::ROLE_BIDAN,
             'must_change_password' => false,
         ]);
 
-        // Akun kader demo. Di pemakaian nyata, akun kader dibuat oleh bidan lewat menu Akun Kader.
+        // Akun kader demo. Di pemakaian nyata, akun kader dibuat oleh admin lewat menu Akun Kader.
         // Kata sandi demo: "password"
         User::create([
-            'name'                 => 'Rukayyah',
+            'name'                 => 'Nama Kader',
             'email'                => 'kader@email.com',
             'password'             => Hash::make('password'),
             'role'                 => User::ROLE_KADER,
@@ -45,7 +55,7 @@ class UserSeeder extends Seeder
                 'role'                 => User::ROLE_ORANG_TUA,
                 'phone'                => $hp,
                 'address'              => $alamat,
-                'must_change_password' => false,
+                'must_change_password' => false, // demo
             ]);
         }
     }

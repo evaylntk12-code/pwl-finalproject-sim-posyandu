@@ -15,12 +15,18 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     // Nama role dipakai konsisten di migration, seeder, route, dan middleware
+    public const ROLE_ADMIN     = 'admin';
     public const ROLE_KADER     = 'kader';
     public const ROLE_BIDAN     = 'bidan';
     public const ROLE_ORANG_TUA = 'orang_tua';
 
-    public const ROLES = [self::ROLE_KADER, self::ROLE_BIDAN, self::ROLE_ORANG_TUA];
+    public const ROLES = [self::ROLE_ADMIN, self::ROLE_KADER, self::ROLE_BIDAN, self::ROLE_ORANG_TUA];
 
+    /**
+     * The attributes that are mass assignable.
+     *
+     * @var list<string>
+     */
     protected $fillable = [
         'name',
         'email',
@@ -31,11 +37,21 @@ class User extends Authenticatable
         'must_change_password',
     ];
 
+    /**
+     * The attributes that should be hidden for serialization.
+     *
+     * @var list<string>
+     */
     protected $hidden = [
         'password',
         'remember_token',
     ];
 
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
     protected function casts(): array
     {
         return [
@@ -51,10 +67,11 @@ class User extends Authenticatable
         return in_array($this->role, $roles, true);
     }
 
-    // Awalan nama route area milik role ini: kader.*, bidan.*, ortu.*
+    // Awalan nama route area milik role ini: admin.*, kader.*, bidan.*, ortu.*
     public function areaPrefix(): string
     {
         return match ($this->role) {
+            self::ROLE_ADMIN => 'admin',
             self::ROLE_KADER => 'kader',
             self::ROLE_BIDAN => 'bidan',
             default          => 'ortu',

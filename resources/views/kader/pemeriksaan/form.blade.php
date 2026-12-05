@@ -24,7 +24,7 @@
     </div>
 @endif
 
-<form method="POST"
+<form method="POST" enctype="multipart/form-data"
       action="{{ $ubah ? route('kader.pemeriksaan.update', $pemeriksaan) : route('kader.pemeriksaan.store') }}"
       class="card form-card">
     @csrf
@@ -81,6 +81,35 @@
         <label for="notes">Catatan (opsional)</label>
         <textarea id="notes" name="notes" rows="3" class="@error('notes') is-invalid @enderror">{{ old('notes', $pemeriksaan?->notes) }}</textarea>
         @error('notes') <div class="pesan-error">{{ $message }}</div> @enderror
+    </div>
+
+    <div class="fg">
+        <label for="photos">Foto pemeriksaan (opsional, maksimal {{ \App\Models\Examination::MAKS_FOTO }})</label>
+
+        @if ($ubah && $pemeriksaan->photos->isNotEmpty())
+            <div class="foto-form">
+                @foreach ($pemeriksaan->photos as $f)
+                    <div class="foto-lama">
+                        <img src="{{ $f->url }}" alt="Foto pemeriksaan {{ $loop->iteration }}">
+                        <label>
+                            <input type="checkbox" name="remove_photos[]" value="{{ $f->id }}"
+                                   @checked(in_array((string) $f->id, array_map('strval', (array) old('remove_photos', [])), true))>
+                            Hapus
+                        </label>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+
+        <input type="file" id="photos" name="photos[]" multiple accept="image/jpeg,image/png"
+               class="@if ($errors->has('photos') || $errors->has('photos.*')) is-invalid @endif">
+        @php $pesanFoto = $errors->first('photos') ?: $errors->first('photos.*'); @endphp
+        @if ($pesanFoto) <div class="pesan-error">{{ $pesanFoto }}</div> @endif
+        <p class="hint"><i class="fa-solid fa-circle-info"></i> Bukti pemeriksaan, misalnya foto timbangan atau pengukuran. Unggah hanya dengan persetujuan orang tua.</p>
+
+        @if ($errors->any())
+            <p class="hint"><i class="fa-solid fa-triangle-exclamation"></i> Form dimuat ulang karena ada isian yang salah, jadi pilih ulang foto Anda.</p>
+        @endif
     </div>
 
     <p class="hint"><i class="fa-solid fa-circle-info"></i> Tanggal hanya bisa di bulan berjalan. Data otomatis terkunci setelah pergantian bulan.</p>
